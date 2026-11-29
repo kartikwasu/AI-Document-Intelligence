@@ -38,6 +38,17 @@ Organizations store large amounts of information in PDF documents. Finding relev
 - **Day 4:** Implemented text cleaning and preprocessing.
 - **Day 5:** Implemented text chunking with configurable chunk size and overlap.
 - **Day 6:** Added OCR support for scanned PDF pages using Tesseract.
+- **Day 7:** Implemented text embeddings using Sentence Transformers.
+- Generated 384-dimensional vectors using all-MiniLM-L6-v2.
+- Saved generated embeddings for future vector database integration.
+-**Day 8:** Integrated ChromaDB vector database.
+- Stored text chunks, embeddings and metadata.
+- Implemented persistent vector storage.
+- **Day 9:** Implemented semantic search using ChromaDB.
+- Converted user queries into embeddings.
+- Retrieved top 3 relevant document chunks.
+- Implemented similarity-based document retrieval.
+
 - Generated `extracted_text.txt`, `cleaned_text.txt`, and `chunks.json` for the document processing pipeline.
 
 ## Current Workflow
