@@ -1,32 +1,93 @@
 
-from pypdf import PdfReader
+import pymupdf
+import pytesseract
+from PIL import Image
+from pathlib import Path
+from io import BytesIO
 
+pytesseract.pytesseract.tesseract_cmd = (
+    r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+)
 
 def extract_pdf_text(pdf_path):
 
-    reader = PdfReader(pdf_path)
+    document = pymupdf.open(pdf_path)
 
     extracted_text = ""
 
-    for page_number, page in enumerate(reader.pages, start=1):
+    for page_number, page in enumerate(document, start=1):
 
-        text = page.extract_text()
+        # First try normal PDF text extraction
+        text = page.get_text()
 
-        if text:
-            extracted_text += f"\n--- Page {page_number} ---\n"
+        # If the page has little or no text, use OCR
+        if len(text.strip()) < 30:
+
+            print(f"Running OCR on page {page_number}...")
+
+            pix = page.get_pixmap(
+                matrix=pymupdf.Matrix(2, 2),
+                alpha=False
+            )
+
+            image = Image.open(
+                BytesIO(pix.tobytes("png"))
+            )
+
+            text = pytesseract.image_to_string(
+                image,
+                lang="eng"
+            )
+
+        if text.strip():
+
+            extracted_text += (
+                f"\n--- Page {page_number} ---\n"
+            )
+
             extracted_text += text
 
-    return extracted_text
+    document.close()
 
+    return extracted_text
 
 if __name__ == "__main__":
 
     pdf_path = "data/uploads/sample.pdf"
 
-    text = extract_pdf_text(pdf_path)
+    try:
 
-    if text.strip():
-        print("PDF text extracted successfully!")
-        print(text)
-    else:
-        print("No readable text found in this PDF.")
+        text = extract_pdf_text(pdf_path)
+
+        if text.strip():
+
+            print("PDF text extracted successfully!")
+
+            output_path = Path(
+                "data/processed/extracted_text.txt"
+            )
+
+            output_path.parent.mkdir(
+                parents=True,
+                exist_ok=True
+            )
+
+            output_path.write_text(
+                text,
+                encoding="utf-8"
+            )
+
+            print("Extracted text saved successfully!")
+            print("Output file:", output_path)
+
+        else:
+
+            print("No readable text found in this PDF.")
+
+    except FileNotFoundError:
+
+        print("Error: PDF file not found.")
+
+    except Exception as e:
+
+        print("Error while processing PDF:", e)

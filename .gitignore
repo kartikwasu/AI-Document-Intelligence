@@ -8,7 +8,8 @@ chroma_db/
 vectorstore/
 *.db
 .ipynb_checkpoints/
-
+# VS Code local history
+.history/
 # Ignore uploaded and processed documents
 data/uploads/*
 !data/uploads/.gitkeep
