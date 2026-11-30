@@ -50,6 +50,14 @@ Organizations store large amounts of information in PDF documents. Finding relev
 - Implemented similarity-based document retrieval.
 
 - Generated `extracted_text.txt`, `cleaned_text.txt`, and `chunks.json` for the document processing pipeline.
+### Day 10 – RAG Question Answering Pipeline
+
+- Integrated Groq LLM with the existing retrieval pipeline.
+- Retrieved relevant document chunks using ChromaDB.
+- Generated answers using retrieved document context.
+- Implemented context-based prompting.
+- Added source chunk information to chatbot responses.
+- Tested question answering using PDF documents.
 
 ## Current Workflow
 PDF Upload → Text Extraction / OCR → Text Cleaning → Text Chunking → Embeddings → ChromaDB → RAG → LLM Answer
