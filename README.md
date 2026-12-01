@@ -59,23 +59,15 @@ Organizations store large amounts of information in PDF documents. Finding relev
 - Added source chunk information to chatbot responses.
 - Tested question answering using PDF documents.
 
-## Current Workflow
-PDF Upload → Text Extraction / OCR → Text Cleaning → Text Chunking → Embeddings → ChromaDB → RAG → LLM Answer
+### Day 11 – Conversational RAG with Memory
 
-## Future Enhancements
-- Semantic search using vector embeddings.
-- Persistent vector storage with ChromaDB.
-- Context-aware question answering using Groq.
-- Source references in generated answers.
-- User-friendly Streamlit interface.
-- FastAPI backend integration.
-- Day 7: Implemented text embeddings using Sentence Transformers.
-- Generated 384-dimensional vectors using all-MiniLM-L6-v2.
-- Saved generated embeddings for future vector database integration.
-- Day 8: Integrated ChromaDB vector database.
-- Stored text chunks, embeddings and metadata.
-- Implemented persistent vector storage.
-- Day 9: Implemented semantic search using ChromaDB.
-- Converted user queries into embeddings.
-- Retrieved top 3 relevant document chunks.
-- Implemented similarity-based document retrieval.
+- Implemented conversational RAG functionality.
+- Added conversation history management.
+- Implemented follow-up question rewriting.
+- Integrated ChromaDB semantic retrieval.
+- Connected GPT-OSS 120B through Groq.
+- Generated context-based conversational answers.
+- Added conversation reset functionality.
+- Displayed retrieved source chunk IDs.
+
+
