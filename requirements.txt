@@ -9,3 +9,6 @@ chromadb
 fastapi
 uvicorn[standard]
 python-multipart
+langchain-groq
+langchain-core
+python-dotenv

@@ -69,5 +69,88 @@ Organizations store large amounts of information in PDF documents. Finding relev
 - Generated context-based conversational answers.
 - Added conversation reset functionality.
 - Displayed retrieved source chunk IDs.
+## Day 12 – FastAPI Backend Setup
 
+**Work Completed:**
+- Created FastAPI backend application.
+- Configured Uvicorn server to run the backend.
+- Created Home API endpoint (`GET /`).
+- Created Health Check API endpoint (`GET /health`).
+- Explored automatic API documentation using Swagger UI.
+- Tested API endpoints and verified successful responses.
 
+**Technologies Used:**
+- FastAPI
+- Uvicorn
+- Python
+
+**Learning Outcomes:**
+- Understood REST API fundamentals.
+- Learned how to create GET endpoints using FastAPI.
+- Learned how to run and test a backend server.
+- Understood Swagger UI for API testing.
+
+---
+
+## Day 13 – PDF Upload API Development
+
+**Work Completed:**
+- Developed a PDF upload endpoint (`POST /upload`) using FastAPI.
+- Implemented PDF file validation.
+- Added empty-file validation.
+- Added a 20 MB file size restriction.
+- Used PyMuPDF to validate uploaded PDF documents.
+- Implemented unique filenames to prevent overwriting existing files.
+- Saved uploaded PDF documents automatically inside `data/uploads/`.
+- Tested PDF upload functionality using Swagger UI.
+
+**Technologies Used:**
+- FastAPI
+- Python
+- PyMuPDF
+- Uvicorn
+- python-multipart
+
+**Learning Outcomes:**
+- Learned how to handle file uploads using FastAPI.
+- Understood `UploadFile` and `File`.
+- Learned PDF validation and file handling.
+- Tested POST API endpoints using Swagger UI.
+## Day 14 – RAG Pipeline Integration with FastAPI
+
+**Work Completed:**
+- Integrated the existing document processing pipeline with FastAPI.
+- Connected PDF extraction, text cleaning, and text chunking modules.
+- Integrated Sentence Transformers for embedding generation.
+- Connected ChromaDB for vector storage and retrieval.
+- Developed the PDF upload and processing API (`POST /upload`).
+- Developed the question-answering API (`POST /ask`).
+- Integrated the Groq GPT-OSS 120B model through the existing RAG pipeline.
+- Tested document upload and question answering using Swagger UI.
+
+**Technologies Used:**
+- Python
+- FastAPI
+- Uvicorn
+- LangChain
+- Groq GPT-OSS 120B
+- Sentence Transformers
+- ChromaDB
+- PyMuPDF
+
+**Learning Outcomes:**
+- Learned how to integrate multiple Python modules with FastAPI.
+- Understood the end-to-end Retrieval-Augmented Generation (RAG) workflow.
+- Learned how to connect document processing with vector databases.
+- Understood how APIs can connect an LLM-based application with a frontend.
+
+**Current Project Progress:**
+
+Integrated the PDF processing and RAG pipeline with the FastAPI backend. The application is designed to accept PDF documents, process their content, store embeddings in ChromaDB, and answer questions using the Groq LLM.
+
+**Next Step – Day 15:**
+Start developing the Streamlit frontend for PDF upload and AI-powered document question answering.
+
+**Current Project Progress:**
+
+The FastAPI backend is running successfully, and users can upload PDF documents through Swagger UI. Uploaded documents are stored in the project's upload directory.
