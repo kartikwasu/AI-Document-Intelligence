@@ -148,8 +148,31 @@ Organizations store large amounts of information in PDF documents. Finding relev
 
 Integrated the PDF processing and RAG pipeline with the FastAPI backend. The application is designed to accept PDF documents, process their content, store embeddings in ChromaDB, and answer questions using the Groq LLM.
 
-**Next Step – Day 15:**
-Start developing the Streamlit frontend for PDF upload and AI-powered document question answering.
+## Day 15 – Professional Streamlit Frontend
+
+**Objective:** Developed a professional and user-friendly frontend for the AI Document Intelligence & Enterprise Knowledge Assistant using Streamlit.
+
+**Work Completed:**
+- Created an interactive dashboard using Streamlit.
+- Designed a professional sidebar and application layout.
+- Implemented PDF upload functionality.
+- Connected the frontend with the existing FastAPI backend.
+- Integrated the `/upload` endpoint for document processing.
+- Integrated the `/ask` endpoint for AI-powered question answering.
+- Implemented a chat interface with session-based message history.
+- Displayed document processing status and available source information.
+- Added backend connection status and error handling.
+
+**Technologies Used:**
+- Python
+- Streamlit
+- Requests
+- FastAPI
+- ChromaDB
+- LangChain
+- Groq LLM
+
+**Outcome:** Developed a web-based AI document assistant that allows users to upload PDF files and ask questions about their documents through an interactive interface.
 
 **Current Project Progress:**
 

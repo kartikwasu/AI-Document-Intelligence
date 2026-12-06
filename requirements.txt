@@ -12,3 +12,5 @@ python-multipart
 langchain-groq
 langchain-core
 python-dotenv
+streamlit
+requests
