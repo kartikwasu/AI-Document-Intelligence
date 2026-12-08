@@ -16,3 +16,16 @@ data/uploads/*
 data/processed/*
 !data/processed/.gitkeep
 data/chroma_db/
+# Permanent chat database
+data/chat_history.db
+data/chat_history.db-*
+
+# Saved chat documents
+data/chat_documents/
+
+# Environment variables
+.env
+
+# Python cache
+__pycache__/
+*.pyc

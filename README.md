@@ -162,6 +162,18 @@ Integrated the PDF processing and RAG pipeline with the FastAPI backend. The app
 - Implemented a chat interface with session-based message history.
 - Displayed document processing status and available source information.
 - Added backend connection status and error handling.
+## Day 16 – Interactive Streamlit Chat Interface
+
+- Developed an interactive document question-answering interface using Streamlit.
+- Integrated the frontend with FastAPI upload and question-answering endpoints.
+- Implemented backend connectivity checking.
+- Added PDF upload and document processing functionality.
+- Implemented chat history management using Streamlit session state.
+- Added expandable retrieved document sources.
+- Implemented loading indicators, request timeouts and error handling.
+- Tested communication between the frontend and backend.
+
+**Technologies Used:** Python, Streamlit, FastAPI, Requests, ChromaDB, LangChain and Groq.
 
 **Technologies Used:**
 - Python
@@ -174,6 +186,3 @@ Integrated the PDF processing and RAG pipeline with the FastAPI backend. The app
 
 **Outcome:** Developed a web-based AI document assistant that allows users to upload PDF files and ask questions about their documents through an interactive interface.
 
-**Current Project Progress:**
-
-The FastAPI backend is running successfully, and users can upload PDF documents through Swagger UI. Uploaded documents are stored in the project's upload directory.
