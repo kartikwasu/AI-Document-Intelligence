@@ -172,8 +172,35 @@ Integrated the PDF processing and RAG pipeline with the FastAPI backend. The app
 - Added expandable retrieved document sources.
 - Implemented loading indicators, request timeouts and error handling.
 - Tested communication between the frontend and backend.
+## Day 17 – Persistent Conversational AI Chatbot
 
-**Technologies Used:** Python, Streamlit, FastAPI, Requests, ChromaDB, LangChain and Groq.
+- Integrated SQLite for permanent conversation and message storage.
+- Designed a relational database with conversations and messages tables.
+- Implemented a ChatGPT-style conversation history sidebar.
+- Added new conversation creation and conversation deletion.
+- Implemented automatic conversation title generation.
+- Added document-specific conversation management.
+- Implemented persistent storage of user questions, AI answers, retrieved sources and timestamps.
+- Added saved document restoration for previous conversations.
+- Integrated recent conversation context with the RAG pipeline.
+- Implemented conversation retrieval after application restart.
+## Day 18 – Optimized RAG Pipeline and Chatbot Integration
+
+- Implemented model caching to avoid repeated embedding model initialization.
+- Replaced subprocess execution with direct Python function calls.
+- Implemented SHA-256-based duplicate PDF detection.
+- Added document-specific ChromaDB collections.
+- Implemented batch embedding generation.
+- Integrated the optimized backend with the Streamlit chatbot.
+- Added document processing and answer generation time indicators.
+- Implemented cached document restoration.
+- Added page-wise source references.
+- Preserved permanent SQLite conversation history.
+- Added conversation deletion confirmation.
+- Implemented cached backend connectivity checks.
+
+**Technologies Used:** Python, FastAPI, Streamlit, SQLite, ChromaDB, Sentence Transformers, LangChain, Groq, PyMuPDF and Tesseract OCR.
+
 
 **Technologies Used:**
 - Python

@@ -15,20 +15,44 @@ from database import (
     delete_conversation
 )
 
+
+# Backend API URL
 API_URL = "http://127.0.0.1:8000"
+
 
 # Page configuration
 st.set_page_config(
     page_title="AI Document Intelligence",
     page_icon="📚",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-# Initialize permanent database
+
+# Initialize SQLite database
 initialize_database()
 
+
+# Initialize session state
+defaults = {
+    "chat_id": None,
+    "indexed_chat_id": None,
+    "document_id": None,
+    "processing_time": 0,
+    "cached_document": False,
+    "last_response_time": 0,
+    "last_response_chat_id": None
+}
+
+for key, value in defaults.items():
+
+    if key not in st.session_state:
+
+        st.session_state[key] = value
+
+
 # Initialize active conversation
-if "chat_id" not in st.session_state:
+if st.session_state.chat_id is None:
 
     conversations = get_conversations()
 
@@ -44,41 +68,62 @@ if "chat_id" not in st.session_state:
             create_conversation()
         )
 
-# Track currently indexed document
-if "indexed_chat_id" not in st.session_state:
+
+# Reset document session
+def reset_document_state():
+
     st.session_state.indexed_chat_id = None
 
+    st.session_state.document_id = None
+
+    st.session_state.processing_time = 0
+
+    st.session_state.cached_document = False
+
+
+# Get active conversation
 chat_id = st.session_state.chat_id
 
 conversation = get_conversation(chat_id)
 
-# Handle missing or deleted conversation
+
+# Handle missing conversation
 if conversation is None:
 
-    st.session_state.chat_id = create_conversation()
+    st.session_state.chat_id = (
+        create_conversation()
+    )
 
-    st.session_state.indexed_chat_id = None
+    reset_document_state()
 
     st.rerun()
 
-# Check backend connection
-try:
 
-    response = requests.get(
-        f"{API_URL}/health",
-        timeout=5
-    )
+# Cache backend health check
+@st.cache_data(ttl=10, show_spinner=False)
+def check_backend():
 
-    backend_ready = response.status_code == 200
+    try:
 
-except requests.exceptions.RequestException:
+        response = requests.get(
+            f"{API_URL}/health",
+            timeout=5
+        )
 
-    backend_ready = False
+        return response.status_code == 200
 
-# PDF processing function
+    except requests.exceptions.RequestException:
+
+        return False
+
+
+backend_ready = check_backend()
+
+
+# Process PDF using optimized backend
 def process_pdf(filename, content):
 
-    st.session_state.indexed_chat_id = None
+    reset_document_state()
 
     response = requests.post(
         f"{API_URL}/upload",
@@ -94,107 +139,234 @@ def process_pdf(filename, content):
 
     response.raise_for_status()
 
-    return response.json()
+    result = response.json()
 
-# Sidebar
+    st.session_state.document_id = (
+        result["document_id"]
+    )
+
+    st.session_state.processing_time = (
+        result.get("processing_time", 0)
+    )
+
+    st.session_state.cached_document = (
+        result.get("cached", False)
+    )
+
+    return result
+
+
+# Display document sources
+def display_sources(sources):
+
+    if sources:
+
+        with st.expander(
+            "📖 View Document Sources"
+        ):
+
+            for index, source in enumerate(
+                sources, start=1
+            ):
+
+                if isinstance(source, dict):
+
+                    page = source.get(
+                        "page", "N/A"
+                    )
+
+                    st.markdown(
+                        f"**Source {index} | Page {page}**"
+                    )
+
+                    st.write(
+                        source.get(
+                            "text",
+                            source
+                        )
+                    )
+
+                    if "distance" in source:
+
+                        st.caption(
+                            "Vector distance: "
+                            f"{source['distance']}"
+                        )
+
+                else:
+
+                    st.write(
+                        f"Source {index}"
+                    )
+
+                    st.write(source)
+
+                st.divider()
+
+
+# Display API errors
+def display_error(error):
+
+    st.error(str(error))
+
+    if (
+        isinstance(
+            error,
+            requests.exceptions.RequestException
+        )
+        and error.response is not None
+    ):
+
+        st.code(error.response.text)
+
+
+# ==============================
+# SIDEBAR
+# ==============================
+
 with st.sidebar:
 
     st.title("📚 AI Assistant")
 
+    st.caption(
+        "Enterprise Knowledge Workspace"
+    )
+
     if backend_ready:
+
         st.success("Backend Connected")
+
     else:
+
         st.error("Backend Disconnected")
 
-    # New chat button
+        if st.button("Retry Connection"):
+
+            check_backend.clear()
+
+            st.rerun()
+
+
+    # New conversation
     if st.button(
         "＋ New Chat",
-        use_container_width=True,
-        type="primary"
+        type="primary",
+        use_container_width=True
     ):
 
         st.session_state.chat_id = (
             create_conversation()
         )
 
-        st.session_state.indexed_chat_id = None
+        reset_document_state()
 
         st.rerun()
 
+
     st.divider()
 
-    # Document section
-    st.subheader("Document Workspace")
+    st.subheader("📁 Document Workspace")
 
+
+    # Existing saved document
     if conversation["document_name"]:
+
+        st.markdown(
+            "**Current Document**"
+        )
 
         st.write(
             "📄 " + conversation["document_name"]
         )
 
-        st.caption("Document saved permanently")
-
-        # Restore the document for old conversations
-        if st.button(
-            "Activate Saved Document",
-            use_container_width=True,
-            disabled=not backend_ready
-        ):
-
-            try:
-
-                path = Path(
-                    conversation["document_path"]
-                )
-
-                with st.spinner(
-                    "Restoring document index..."
-                ):
-
-                    process_pdf(
-                        conversation["document_name"],
-                        path.read_bytes()
-                    )
-
-                st.session_state.indexed_chat_id = (
-                    chat_id
-                )
-
-                st.success("Document activated")
-
-            except Exception as error:
-
-                st.error(str(error))
-
-    else:
-
-        uploaded_file = st.file_uploader(
-            "Upload PDF",
-            type=["pdf"],
-            key=f"upload_{chat_id}"
+        st.caption(
+            "Document saved permanently"
         )
 
-        if uploaded_file is not None:
 
-            st.caption(
-                f"Size: {uploaded_file.size / 1024:.2f} KB"
-            )
+        # Activate previous document
+        if (
+            st.session_state.indexed_chat_id
+            != chat_id
+        ):
 
             if st.button(
-                "Process Document",
+                "Activate Saved Document",
                 use_container_width=True,
                 disabled=not backend_ready
             ):
 
                 try:
 
-                    content = uploaded_file.getvalue()
+                    path = Path(
+                        conversation["document_path"]
+                    )
+
+                    if not path.exists():
+
+                        raise FileNotFoundError(
+                            "Saved PDF was not found."
+                        )
 
                     with st.spinner(
-                        "Processing document..."
+                        "Restoring document..."
                     ):
 
                         process_pdf(
+                            conversation["document_name"],
+                            path.read_bytes()
+                        )
+
+                    st.session_state.indexed_chat_id = (
+                        chat_id
+                    )
+
+                    st.rerun()
+
+                except Exception as error:
+
+                    display_error(error)
+
+
+    # Upload new document
+    else:
+
+        uploaded_file = st.file_uploader(
+            "Upload PDF document",
+            type=["pdf"],
+            key=f"upload_{chat_id}"
+        )
+
+        if uploaded_file is not None:
+
+            st.write(
+                "**File:**",
+                uploaded_file.name
+            )
+
+            st.caption(
+                f"Size: "
+                f"{uploaded_file.size / 1024:.2f} KB"
+            )
+
+            if st.button(
+                "Process Document",
+                type="primary",
+                use_container_width=True,
+                disabled=not backend_ready
+            ):
+
+                try:
+
+                    content = (
+                        uploaded_file.getvalue()
+                    )
+
+                    with st.spinner(
+                        "Extracting and indexing PDF..."
+                    ):
+
+                        result = process_pdf(
                             uploaded_file.name,
                             content
                         )
@@ -213,20 +385,56 @@ with st.sidebar:
 
                 except Exception as error:
 
-                    st.error(str(error))
+                    display_error(error)
 
-    if st.session_state.indexed_chat_id == chat_id:
+
+    # Document readiness
+    document_ready = (
+        backend_ready
+        and st.session_state.indexed_chat_id == chat_id
+        and st.session_state.document_id is not None
+    )
+
+
+    # Performance metrics
+    if document_ready:
 
         st.success("Document Ready")
 
+        st.metric(
+            "PDF Processing Time",
+            f"{st.session_state.processing_time:.3f} s"
+        )
+
+        if st.session_state.cached_document:
+
+            st.success(
+                "⚡ Cached document reused"
+            )
+
+            st.caption(
+                "Existing embeddings loaded. "
+                "No repeated indexing required."
+            )
+
+        else:
+
+            st.caption(
+                "New document indexed successfully."
+            )
+
     else:
 
-        st.info("Activate a document to ask questions.")
+        st.info(
+            "Upload or activate a document."
+        )
+
 
     st.divider()
 
-    # Previous conversations
-    st.subheader("Chat History")
+
+    # Permanent conversation history
+    st.subheader("💬 Chat History")
 
     conversations = get_conversations()
 
@@ -253,21 +461,49 @@ with st.sidebar:
                         chat["id"]
                     )
 
-                    st.session_state.indexed_chat_id = None
+                    reset_document_state()
 
                     st.rerun()
+
 
         with col2:
 
             if st.button(
                 "🗑",
                 key=f"delete_{chat['id']}",
-                help="Delete conversation permanently"
+                help="Delete conversation"
             ):
 
-                delete_conversation(chat["id"])
+                st.session_state.pending_delete = (
+                    chat["id"]
+                )
 
-                if chat["id"] == chat_id:
+
+    # Confirm deletion
+    if st.session_state.get("pending_delete"):
+
+        delete_id = (
+            st.session_state.pending_delete
+        )
+
+        st.warning(
+            "Delete this conversation permanently?"
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            if st.button(
+                "Confirm",
+                key="confirm_delete"
+            ):
+
+                delete_conversation(delete_id)
+
+                st.session_state.pending_delete = None
+
+                if delete_id == chat_id:
 
                     remaining = get_conversations()
 
@@ -277,128 +513,221 @@ with st.sidebar:
                         else create_conversation()
                     )
 
-                    st.session_state.indexed_chat_id = None
+                    reset_document_state()
 
                 st.rerun()
 
+        with col2:
+
+            if st.button(
+                "Cancel",
+                key="cancel_delete"
+            ):
+
+                st.session_state.pending_delete = None
+
+                st.rerun()
+
+
     st.divider()
 
-    st.caption(
-        "Powered by RAG, Groq and ChromaDB"
+    st.caption("Technology Stack")
+
+    st.write(
+        "Python · FastAPI · Streamlit · "
+        "SQLite · ChromaDB · Groq"
     )
 
     st.caption(
-        "Chat history stored using SQLite"
+        "Version 3.0 | Optimized RAG"
     )
 
-# Main application
-st.title("AI Document Intelligence")
+
+# ==============================
+# MAIN CHAT INTERFACE
+# ==============================
+
+st.title("📚 AI Document Intelligence")
 
 st.caption(
-    "Enterprise Knowledge Assistant"
+    "Enterprise Knowledge Assistant | "
+    "Powered by Conversational RAG"
 )
 
 st.divider()
 
+
+# Conversation title
 st.subheader(conversation["title"])
 
-# Retrieve permanently stored messages
+
+# Display response time
+if (
+    st.session_state.last_response_chat_id
+    == chat_id
+):
+
+    st.caption(
+        "⚡ Last response generated in "
+        f"{st.session_state.last_response_time:.3f} seconds"
+    )
+
+
+# Load permanent chat history
 messages = get_messages(chat_id)
+
 
 # Welcome screen
 if not messages:
 
-    st.markdown("### How can I help you today?")
-
-    st.write(
-        "Upload a PDF and ask questions "
-        "about its contents."
+    st.markdown(
+        "### How can I help you today?"
     )
 
-    st.write("**Example questions:**")
+    st.write(
+        "Upload your document and start "
+        "asking questions."
+    )
 
-    st.write("- Summarize this document.")
-    st.write("- Explain the main concepts.")
-    st.write("- What are the key findings?")
+    col1, col2 = st.columns(2)
 
-# Display stored conversation
+    with col1:
+
+        with st.container(border=True):
+
+            st.markdown("**📄 Document Summary**")
+
+            st.caption(
+                "Summarize the uploaded document."
+            )
+
+        with st.container(border=True):
+
+            st.markdown("**🔍 Find Information**")
+
+            st.caption(
+                "Search specific document details."
+            )
+
+    with col2:
+
+        with st.container(border=True):
+
+            st.markdown("**💡 Explain Concepts**")
+
+            st.caption(
+                "Understand difficult topics."
+            )
+
+        with st.container(border=True):
+
+            st.markdown("**📖 Source References**")
+
+            st.caption(
+                "View relevant document pages."
+            )
+
+
+# Display previous conversations
 for message in messages:
 
-    with st.chat_message(message["role"]):
+    with st.chat_message(
+        message["role"]
+    ):
 
-        st.markdown(message["content"])
+        st.markdown(
+            message["content"]
+        )
 
-        if message["sources"]:
+        display_sources(
+            message.get("sources", [])
+        )
 
-            with st.expander("View Document Sources"):
+        if message.get("created_at"):
 
-                for index, source in enumerate(
-                    message["sources"],
-                    start=1
-                ):
+            st.caption(
+                message["created_at"] + " UTC"
+            )
 
-                    st.write(f"Source {index}")
 
-                    st.write(source)
+# Document availability
+if not document_ready:
 
-                    st.divider()
+    st.info(
+        "Upload or activate your PDF from "
+        "the sidebar to start chatting."
+    )
 
-# Enable chat only when document is ready
-document_ready = (
-    backend_ready
-    and st.session_state.indexed_chat_id == chat_id
-)
 
-# User input
+# Chat input
 question = st.chat_input(
     "Ask anything about your document...",
     disabled=not document_ready
 )
 
+
+# Process user question
 if question and question.strip():
 
     question = question.strip()
 
-    # Save user question permanently
+
+    # Store user question permanently
     save_message(
         chat_id,
         "user",
         question
     )
 
-    # Automatically create conversation title
+
+    # Generate conversation title
     if conversation["title"] == "New Chat":
 
         title = question[:45]
 
         if len(question) > 45:
+
             title += "..."
 
-        update_title(chat_id, title)
+        update_title(
+            chat_id,
+            title
+        )
 
+
+    # Display user question
     with st.chat_message("user"):
 
         st.markdown(question)
 
+
+    # Generate AI answer
     with st.chat_message("assistant"):
 
-        with st.spinner("Thinking..."):
+        with st.spinner(
+            "Searching document and generating answer..."
+        ):
 
             try:
 
-                # Prepare recent conversation context
+                # Retrieve recent chat context
                 history = [
                     {
-                        "role": msg["role"],
-                        "content": msg["content"]
+                        "role": message["role"],
+                        "content": message["content"]
                     }
-                    for msg in messages[-10:]
+                    for message in messages[-6:]
                 ]
 
+
+                # Send question to optimized backend
                 response = requests.post(
                     f"{API_URL}/ask",
                     json={
                         "question": question,
+                        "document_id": (
+                            st.session_state.document_id
+                        ),
                         "history": history
                     },
                     timeout=180
@@ -408,16 +737,30 @@ if question and question.strip():
 
                 result = response.json()
 
+
+                # Extract generated answer
                 answer = result.get(
                     "answer",
                     "No answer generated."
                 )
 
                 sources = result.get(
-                    "sources", []
+                    "sources",
+                    []
                 )
 
-                # Save AI answer permanently
+
+                # Store performance metrics
+                st.session_state.last_response_time = (
+                    result.get("response_time", 0)
+                )
+
+                st.session_state.last_response_chat_id = (
+                    chat_id
+                )
+
+
+                # Save answer permanently
                 save_message(
                     chat_id,
                     "assistant",
@@ -427,16 +770,14 @@ if question and question.strip():
 
                 st.rerun()
 
+
             except requests.exceptions.Timeout:
 
                 st.error(
-                    "Answer generation timed out."
+                    "Answer generation timed out. "
+                    "Please try again."
                 )
 
-            except requests.exceptions.RequestException as error:
+            except Exception as error:
 
-                st.error(f"Request failed: {error}")
-
-                if error.response is not None:
-
-                    st.code(error.response.text)
+                display_error(error)
