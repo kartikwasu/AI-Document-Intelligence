@@ -162,6 +162,7 @@ def create_chunks(
     return chunks
 
 # Process uploaded PDF
+
 def process_document(content):
 
     start_time = time.perf_counter()
@@ -170,19 +171,20 @@ def process_document(content):
 
     client = get_chroma_client()
 
+    name = collection_name(document_id)
+
+    # Get existing collection without
+    # overwriting its metadata
     collection = client.get_or_create_collection(
-        name=collection_name(document_id),
-        metadata={
-            "document_id": document_id,
-            "ready": False
-        }
+        name=name
     )
 
-    # Check if document is already indexed
     metadata = collection.metadata or {}
 
+    # Reuse previously indexed document
     if (
         metadata.get("ready") is True
+        and metadata.get("document_id") == document_id
         and collection.count() > 0
     ):
 
@@ -191,28 +193,25 @@ def process_document(content):
             "total_chunks_stored": collection.count(),
             "cached": True,
             "processing_time": round(
-                time.perf_counter() - start_time,
-                3
+                time.perf_counter() - start_time, 3
             )
         }
 
-    # Remove incomplete collection before retry
-    client.delete_collection(
-        name=collection_name(document_id)
-    )
+    # Rebuild incomplete document collection
+    client.delete_collection(name=name)
 
     collection = client.create_collection(
-        name=collection_name(document_id),
+        name=name,
         metadata={
             "document_id": document_id,
             "ready": False
         }
     )
 
-    # Extract text
+    # Extract PDF text
     pages = extract_pdf_pages(content)
 
-    # Create chunks
+    # Create document chunks
     chunks = create_chunks(pages)
 
     if not chunks:
@@ -226,7 +225,7 @@ def process_document(content):
         for chunk in chunks
     ]
 
-    # Reuse embedding model
+    # Load cached embedding model
     model = get_embedding_model()
 
     # Generate embeddings in batches
@@ -237,13 +236,11 @@ def process_document(content):
         normalize_embeddings=True
     )
 
-    # Store embeddings in batches
     storage_batch_size = 500
 
+    # Store embeddings
     for start in range(
-        0,
-        len(chunks),
-        storage_batch_size
+        0, len(chunks), storage_batch_size
     ):
 
         end = min(
@@ -257,18 +254,14 @@ def process_document(content):
                 for i in range(start, end)
             ],
             documents=texts[start:end],
-            embeddings=embeddings[
-                start:end
-            ].tolist(),
+            embeddings=embeddings[start:end].tolist(),
             metadatas=[
-                {
-                    "page": chunk["page"]
-                }
+                {"page": chunk["page"]}
                 for chunk in chunks[start:end]
             ]
         )
 
-    # Mark indexing as completed
+    # Mark indexing as complete
     collection.modify(
         metadata={
             "document_id": document_id,
@@ -281,10 +274,10 @@ def process_document(content):
         "total_chunks_stored": collection.count(),
         "cached": False,
         "processing_time": round(
-            time.perf_counter() - start_time,
-            3
+            time.perf_counter() - start_time, 3
         )
     }
+ 
 
 # Rewrite follow-up questions
 def rewrite_question(question, history):
