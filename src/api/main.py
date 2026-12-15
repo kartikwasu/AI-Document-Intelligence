@@ -14,20 +14,26 @@ from typing import Literal
 import pymupdf
 
 from src.optimization.optimized_pipeline import (
-    process_document,
-    generate_optimized_answer
+    process_document
+)
+
+from src.optimization.enhanced_rag import (
+    generate_enhanced_answer
 )
 
 # FastAPI configuration
 app = FastAPI(
     title="AI Document Intelligence API",
-    description="Optimized Conversational RAG API",
-    version="3.0.0"
+    description=(
+        "Enterprise Knowledge Assistant "
+        "with Enhanced RAG"
+    ),
+    version="4.0.0"
 )
 
 pipeline_lock = Lock()
 
-# Previous chat message model
+# Chat history model
 class ChatMessage(BaseModel):
 
     role: Literal["user", "assistant"]
@@ -52,14 +58,20 @@ class QuestionRequest(BaseModel):
 def home():
 
     return {
-        "project": "AI Document Intelligence",
-        "version": "3.0.0",
+        "project": (
+            "AI Document Intelligence & "
+            "Enterprise Knowledge Assistant"
+        ),
+        "version": "4.0.0",
         "status": "Running",
         "features": [
             "Optimized RAG",
-            "Document caching",
-            "Batch embeddings",
-            "Conversational question answering"
+            "OCR Processing",
+            "Document Caching",
+            "Retrieval Quality Checking",
+            "Automatic Retrieval Retry",
+            "Document Summarization",
+            "Conversational Question Answering"
         ]
     }
 
@@ -77,7 +89,6 @@ def upload_pdf(
     file: UploadFile = File(...)
 ):
 
-    # Validate extension
     if (
         not file.filename
         or Path(file.filename).suffix.lower()
@@ -89,7 +100,6 @@ def upload_pdf(
             detail="Only PDF files are allowed."
         )
 
-    # Read PDF
     content = file.file.read(
         20 * 1024 * 1024 + 1
     )
@@ -108,7 +118,6 @@ def upload_pdf(
             detail="Maximum PDF size is 20 MB."
         )
 
-    # Validate PDF
     try:
 
         with pymupdf.open(
@@ -137,12 +146,13 @@ def upload_pdf(
             detail="Invalid or encrypted PDF."
         )
 
-    # Process document
     try:
 
         with pipeline_lock:
 
-            result = process_document(content)
+            result = process_document(
+                content
+            )
 
         return {
             "message": (
@@ -162,7 +172,7 @@ def upload_pdf(
             detail=f"PDF processing failed: {error}"
         )
 
-# Question-answering endpoint
+# Enhanced question answering endpoint
 @app.post("/ask")
 def ask_question(
     request: QuestionRequest
@@ -189,7 +199,7 @@ def ask_question(
 
         with pipeline_lock:
 
-            result = generate_optimized_answer(
+            result = generate_enhanced_answer(
                 question=question,
                 document_id=request.document_id,
                 history=history
@@ -205,5 +215,5 @@ def ask_question(
 
         raise HTTPException(
             status_code=500,
-            detail=f"Question answering failed: {error}"
+            detail=f"Answer generation failed: {error}"
         )
