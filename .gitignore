@@ -31,3 +31,21 @@ __pycache__/
 *.pyc
 # Generated document summaries
 data/summary_cache/
+# Authentication and private user data
+
+.env
+
+data/users.db
+data/users.db-*
+
+data/document_access.db
+data/document_access.db-*
+
+data/chat_history.db
+data/chat_history.db-*
+
+data/chat_history_backup.db
+
+data/chat_documents/
+data/summary_cache/
+data/chroma_db/

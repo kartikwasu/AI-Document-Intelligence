@@ -2,12 +2,13 @@
 import sqlite3
 import json
 import uuid
+
 from pathlib import Path
 from contextlib import contextmanager
 
 BASE_DIR = Path(__file__).resolve().parents[1]
-DATA_DIR = BASE_DIR / "data"
 
+DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 DB_PATH = DATA_DIR / "chat_history.db"
@@ -15,13 +16,12 @@ DB_PATH = DATA_DIR / "chat_history.db"
 DOCUMENT_DIR = DATA_DIR / "chat_documents"
 DOCUMENT_DIR.mkdir(parents=True, exist_ok=True)
 
+
 @contextmanager
 def get_connection():
 
     conn = sqlite3.connect(DB_PATH)
-
     conn.row_factory = sqlite3.Row
-
     conn.execute("PRAGMA foreign_keys = ON")
 
     try:
@@ -35,7 +35,9 @@ def get_connection():
     finally:
         conn.close()
 
-# Create database tables
+
+# Initialize Database
+
 def initialize_database():
 
     with get_connection() as conn:
@@ -43,6 +45,7 @@ def initialize_database():
         conn.execute("""
             CREATE TABLE IF NOT EXISTS conversations (
                 id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
                 title TEXT NOT NULL,
                 document_name TEXT,
                 document_path TEXT,
@@ -50,6 +53,20 @@ def initialize_database():
                     DEFAULT CURRENT_TIMESTAMP
             )
         """)
+
+        columns = [
+            row["name"]
+            for row in conn.execute(
+                "PRAGMA table_info(conversations)"
+            ).fetchall()
+        ]
+
+        if "user_id" not in columns:
+
+            conn.execute("""
+                ALTER TABLE conversations
+                ADD COLUMN user_id TEXT
+            """)
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS messages (
@@ -60,63 +77,103 @@ def initialize_database():
                 sources TEXT DEFAULT '[]',
                 created_at DATETIME
                     DEFAULT CURRENT_TIMESTAMP,
+
                 FOREIGN KEY (conversation_id)
-                    REFERENCES conversations(id)
-                    ON DELETE CASCADE
+                REFERENCES conversations(id)
+                ON DELETE CASCADE
             )
         """)
 
-# Create a new conversation
-def create_conversation():
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS
+            idx_conversations_user
+            ON conversations(user_id)
+        """)
+
+
+# Create Conversation
+
+def create_conversation(user_id):
 
     chat_id = str(uuid.uuid4())
 
     with get_connection() as conn:
 
         conn.execute("""
-            INSERT INTO conversations (id, title)
-            VALUES (?, ?)
-        """, (chat_id, "New Chat"))
+            INSERT INTO conversations
+            (id, user_id, title)
+            VALUES (?, ?, ?)
+        """, (
+            chat_id,
+            user_id,
+            "New Chat"
+        ))
 
     return chat_id
 
-# Retrieve all conversations
-def get_conversations():
+
+# Get User Conversations
+
+def get_conversations(user_id):
 
     with get_connection() as conn:
 
         rows = conn.execute("""
-            SELECT * FROM conversations
+            SELECT *
+            FROM conversations
+            WHERE user_id = ?
             ORDER BY created_at DESC, rowid DESC
-        """).fetchall()
+        """, (user_id,)).fetchall()
 
-        return [dict(row) for row in rows]
+    return [dict(row) for row in rows]
 
-# Retrieve one conversation
-def get_conversation(chat_id):
+
+# Get Single Conversation
+
+def get_conversation(chat_id, user_id):
 
     with get_connection() as conn:
 
         row = conn.execute("""
-            SELECT * FROM conversations
-            WHERE id = ?
-        """, (chat_id,)).fetchone()
+            SELECT *
+            FROM conversations
+            WHERE id = ? AND user_id = ?
+        """, (
+            chat_id,
+            user_id
+        )).fetchone()
 
-        return dict(row) if row else None
+    return dict(row) if row else None
 
-# Update conversation title
-def update_title(chat_id, title):
+
+# Update Conversation Title
+
+def update_title(chat_id, title, user_id):
 
     with get_connection() as conn:
 
         conn.execute("""
             UPDATE conversations
             SET title = ?
-            WHERE id = ?
-        """, (title, chat_id))
+            WHERE id = ? AND user_id = ?
+        """, (
+            title,
+            chat_id,
+            user_id
+        ))
 
-# Save document information
-def save_document(chat_id, filename, content):
+
+# Save Document
+
+def save_document(
+    chat_id,
+    filename,
+    content,
+    user_id
+):
+
+    if not get_conversation(chat_id, user_id):
+        raise PermissionError("Access denied.")
 
     path = DOCUMENT_DIR / f"{chat_id}.pdf"
 
@@ -128,73 +185,113 @@ def save_document(chat_id, filename, content):
             UPDATE conversations
             SET document_name = ?,
                 document_path = ?
-            WHERE id = ?
-        """, (filename, str(path), chat_id))
+            WHERE id = ? AND user_id = ?
+        """, (
+            filename,
+            str(path),
+            chat_id,
+            user_id
+        ))
 
-# Save messages permanently
-def save_message(chat_id, role, content, sources=None):
+
+# Save Message
+
+def save_message(
+    chat_id,
+    role,
+    content,
+    user_id,
+    sources=None
+):
 
     with get_connection() as conn:
 
-        conn.execute("""
+        result = conn.execute("""
             INSERT INTO messages (
                 conversation_id,
                 role,
                 content,
                 sources
             )
-            VALUES (?, ?, ?, ?)
+            SELECT id, ?, ?, ?
+            FROM conversations
+            WHERE id = ? AND user_id = ?
         """, (
-            chat_id,
             role,
             content,
-            json.dumps(sources or [])
+            json.dumps(sources or []),
+            chat_id,
+            user_id
         ))
 
-# Retrieve previous messages
-def get_messages(chat_id):
+        if result.rowcount != 1:
+            raise PermissionError("Access denied.")
+
+
+# Get Conversation Messages
+
+def get_messages(chat_id, user_id):
 
     with get_connection() as conn:
 
         rows = conn.execute("""
-            SELECT role, content, sources, created_at
-            FROM messages
-            WHERE conversation_id = ?
-            ORDER BY id ASC
-        """, (chat_id,)).fetchall()
+            SELECT
+                m.role,
+                m.content,
+                m.sources,
+                m.created_at
+            FROM messages m
+            JOIN conversations c
+            ON m.conversation_id = c.id
+            WHERE c.id = ?
+            AND c.user_id = ?
+            ORDER BY m.id ASC
+        """, (
+            chat_id,
+            user_id
+        )).fetchall()
 
-        messages = []
+    messages = []
 
-        for row in rows:
+    for row in rows:
 
-            message = dict(row)
+        message = dict(row)
 
-            message["sources"] = json.loads(
-                message["sources"]
-            )
+        message["sources"] = json.loads(
+            message["sources"] or "[]"
+        )
 
-            messages.append(message)
+        messages.append(message)
 
-        return messages
+    return messages
 
-# Delete a conversation and its messages
-def delete_conversation(chat_id):
+
+# Delete Conversation
+
+def delete_conversation(chat_id, user_id):
 
     with get_connection() as conn:
 
-        conn.execute("""
+        result = conn.execute("""
             DELETE FROM conversations
-            WHERE id = ?
-        """, (chat_id,))
+            WHERE id = ? AND user_id = ?
+        """, (
+            chat_id,
+            user_id
+        ))
 
-    path = DOCUMENT_DIR / f"{chat_id}.pdf"
+        deleted = result.rowcount == 1
 
-    if path.exists():
-        path.unlink()
+    if deleted:
+
+        path = DOCUMENT_DIR / f"{chat_id}.pdf"
+
+        if path.exists():
+            path.unlink()
+
 
 if __name__ == "__main__":
 
     initialize_database()
 
-    print("Chat history database created successfully.")
-    print("Database location:", DB_PATH)
+    print("User-specific chat database ready.")

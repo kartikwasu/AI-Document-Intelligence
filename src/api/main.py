@@ -3,7 +3,8 @@ from fastapi import (
     FastAPI,
     UploadFile,
     File,
-    HTTPException
+    HTTPException,
+    Depends
 )
 
 from pydantic import BaseModel, Field
@@ -21,26 +22,48 @@ from src.optimization.enhanced_rag import (
     generate_enhanced_answer
 )
 
-# FastAPI configuration
+from src.authentication.auth_routes import (
+    router as auth_router,
+    get_current_user
+)
+
+from src.authentication.document_access import (
+    grant_document_access,
+    has_document_access
+)
+
+
+# ----------------------------------------
+# Application Configuration
+# ----------------------------------------
+
 app = FastAPI(
     title="AI Document Intelligence API",
     description=(
         "Enterprise Knowledge Assistant "
-        "with Enhanced RAG"
+        "with Authentication and Enhanced RAG"
     ),
-    version="4.0.0"
+    version="6.0.0"
 )
+
+app.include_router(auth_router)
 
 pipeline_lock = Lock()
 
-# Chat history model
+MAX_FILE_SIZE = 20 * 1024 * 1024
+
+
+# ----------------------------------------
+# Request Models
+# ----------------------------------------
+
 class ChatMessage(BaseModel):
 
     role: Literal["user", "assistant"]
 
     content: str
 
-# Question request model
+
 class QuestionRequest(BaseModel):
 
     question: str
@@ -53,7 +76,11 @@ class QuestionRequest(BaseModel):
         default_factory=list
     )
 
-# Home endpoint
+
+# ----------------------------------------
+# Home Endpoint
+# ----------------------------------------
+
 @app.get("/")
 def home():
 
@@ -62,20 +89,27 @@ def home():
             "AI Document Intelligence & "
             "Enterprise Knowledge Assistant"
         ),
-        "version": "4.0.0",
+        "version": "6.0.0",
         "status": "Running",
         "features": [
-            "Optimized RAG",
+            "JWT Authentication",
+            "User Registration",
+            "User Login",
+            "Document Access Control",
+            "Enhanced RAG",
             "OCR Processing",
             "Document Caching",
-            "Retrieval Quality Checking",
-            "Automatic Retrieval Retry",
-            "Document Summarization",
+            "Short Summary",
+            "Detailed Summary",
             "Conversational Question Answering"
         ]
     }
 
-# Health endpoint
+
+# ----------------------------------------
+# Health Endpoint
+# ----------------------------------------
+
 @app.get("/health")
 def health_check():
 
@@ -83,10 +117,15 @@ def health_check():
         "status": "Healthy"
     }
 
-# PDF upload endpoint
+
+# ----------------------------------------
+# Protected PDF Upload
+# ----------------------------------------
+
 @app.post("/upload")
 def upload_pdf(
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    current_user=Depends(get_current_user)
 ):
 
     if (
@@ -101,7 +140,7 @@ def upload_pdf(
         )
 
     content = file.file.read(
-        20 * 1024 * 1024 + 1
+        MAX_FILE_SIZE + 1
     )
 
     if not content:
@@ -111,7 +150,7 @@ def upload_pdf(
             detail="PDF is empty."
         )
 
-    if len(content) > 20 * 1024 * 1024:
+    if len(content) > MAX_FILE_SIZE:
 
         raise HTTPException(
             status_code=413,
@@ -154,6 +193,11 @@ def upload_pdf(
                 content
             )
 
+            grant_document_access(
+                current_user["id"],
+                result["document_id"]
+            )
+
         return {
             "message": (
                 "Existing document reused."
@@ -167,15 +211,22 @@ def upload_pdf(
 
     except Exception as error:
 
+        print("Upload error:", error)
+
         raise HTTPException(
             status_code=500,
-            detail=f"PDF processing failed: {error}"
+            detail="PDF processing failed."
         )
 
-# Enhanced question answering endpoint
+
+# ----------------------------------------
+# Protected Question Answering
+# ----------------------------------------
+
 @app.post("/ask")
 def ask_question(
-    request: QuestionRequest
+    request: QuestionRequest,
+    current_user=Depends(get_current_user)
 ):
 
     question = request.question.strip()
@@ -185,6 +236,16 @@ def ask_question(
         raise HTTPException(
             status_code=400,
             detail="Please enter a question."
+        )
+
+    if not has_document_access(
+        current_user["id"],
+        request.document_id
+    ):
+
+        raise HTTPException(
+            status_code=403,
+            detail="Document access denied."
         )
 
     try:
@@ -213,7 +274,9 @@ def ask_question(
 
     except Exception as error:
 
+        print("Answer generation error:", error)
+
         raise HTTPException(
             status_code=500,
-            detail=f"Answer generation failed: {error}"
+            detail="Answer generation failed."
         )
