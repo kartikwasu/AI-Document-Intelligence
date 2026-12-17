@@ -720,53 +720,85 @@ with chat_column:
     # Quick Actions
     # -------------------------------------
 
+    # -------------------------------------
+    # Document Summary Actions
+    # -------------------------------------
+
     quick_question = None
 
     if document_ready:
 
-        st.caption("Suggested Actions")
+        st.markdown("### Document Analysis")
 
-        col1, col2, col3 = st.columns(3)
+        col1, col2 = st.columns(2)
 
         with col1:
 
-            if st.button(
-                "Summarize PDF",
-                use_container_width=True
-            ):
+            with st.container(border=True):
 
-                quick_question = (
-                    "Summarize the entire PDF."
+                st.markdown(
+                    "#### ⚡ Short Summary"
                 )
+
+                st.caption(
+                    "Quick overview, main concepts "
+                    "and important findings."
+                )
+
+                if st.button(
+                    "Generate Short Summary",
+                    key=f"short_summary_{chat_id}",
+                    type="primary",
+                    use_container_width=True
+                ):
+
+                    quick_question = (
+                        "Generate a short summary "
+                        "of the document."
+                    )
 
         with col2:
 
-            if st.button(
-                "Key Findings",
-                use_container_width=True
-            ):
+            with st.container(border=True):
 
-                quick_question = (
-                    "Give me the key findings of the document."
+                st.markdown(
+                    "#### 📑 Detailed Summary"
                 )
 
-        with col3:
-
-            if st.button(
-                "Document Overview",
-                use_container_width=True
-            ):
-
-                quick_question = (
-                    "Give an overview of this document."
+                st.caption(
+                    "Comprehensive analysis, "
+                    "section-wise explanation "
+                    "and key findings."
                 )
+
+                if st.button(
+                    "Generate Detailed Summary",
+                    key=f"detailed_summary_{chat_id}",
+                    use_container_width=True
+                ):
+
+                    quick_question = (
+                        "Generate a detailed summary "
+                        "of the entire document."
+                    )
+
+        st.caption(
+            "Previously generated summaries "
+            "are automatically reused from cache."
+        )
 
     else:
 
         st.info(
-            "Upload or activate a PDF to start asking questions."
+            "Upload or activate a PDF "
+            "to start document analysis."
         )
 
+    
+
+   
+
+   
     # -------------------------------------
     # User Question
     # -------------------------------------

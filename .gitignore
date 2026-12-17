@@ -29,22 +29,5 @@ data/chat_documents/
 # Python cache
 __pycache__/
 *.pyc
-# Temporary debugging files
-frontend/debug_app.py
-frontend/trace_app.py
-frontend/app_backup.py
-frontend/incorrect_app_backup.py
-run_frontend.py
-test_streamlit.py
-
-# Sensitive and generated files
-.env
-__pycache__/
-*.pyc
-.history/
-data/uploads/
-data/processed/
-data/chroma_db/
-data/chat_documents/
-data/chat_history.db
-data/chat_history.db-*
+# Generated document summaries
+data/summary_cache/
